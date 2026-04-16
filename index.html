@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.25, maximum-scale=4.0, user-scalable=yes">
+  <title>Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { height: 100%; }
+
+    body {
+      background: #f5f0e8;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 0;
+      overflow: hidden;
+      height: 100%;
+    }
+
+    .canvas-viewport {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .canvas-content {
+      transform-origin: 0 0;
+      padding: 32px;
+      will-change: transform;
+    }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      position: fixed;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 8px;
+      gap: 4px;
+      z-index: 100;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .toolbar-btn {
+      height: 36px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px 0 8px;
+      transition: background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .toolbar-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: #888;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .toolbar-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: #888;
+      line-height: 1;
+    }
+
+    .toolbar-btn:hover {
+      background: #2a2a2a;
+    }
+
+    .toolbar-btn:hover svg {
+      stroke: #ccc;
+    }
+
+    .toolbar-btn:hover .toolbar-label {
+      color: #ccc;
+    }
+
+    .toolbar-btn.active {
+      background: #c87e2a;
+    }
+
+    .toolbar-btn.active svg {
+      stroke: #fff;
+    }
+
+    .toolbar-btn.active .toolbar-label {
+      color: #fff;
+    }
+
+    .toolbar-divider {
+      height: 1px;
+      background: #2a2a2a;
+      margin: 4px 0;
+    }
+
+    /* ── Dashboard ── */
+    .dashboard {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      margin: 0 auto;
+    }
+
+    .dashboard > .card--chart {
+      width: 960px;
+    }
+
+    .chart-row {
+      display: flex;
+      gap: 24px;
+    }
+
+    .chart-row .card--chart {
+      width: 960px;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: #fff;
+      border: 1.5px solid #c8c8c8;
+      border-radius: 8px;
+      padding: 24px 24px 32px 32px;
+      position: relative;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    .card--kpi {
+      align-self: flex-start;
+      width: 380px;
+      padding: 16px 16px 24px 20px;
+    }
+
+    .card--kpi .card-header {
+      margin-bottom: 16px;
+    }
+
+    .card--kpi .card-title {
+      font-size: 16px;
+    }
+
+    .card--kpi .card-value {
+      font-size: 36px;
+    }
+
+    .card--kpi .card-change {
+      font-size: 16px;
+    }
+
+    .card--kpi .menu-icon {
+      width: 28px;
+      height: 28px;
+    }
+
+    .card--kpi .kpi-title-wrap {
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+
+    .card--kpi .kpi-select-wrap {
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+
+    .card--kpi .kpi-change-row {
+      margin-top: 8px;
+    }
+
+    .kpi-row {
+      display: flex;
+      gap: 24px;
+      align-self: flex-start;
+    }
+
+    .trend-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .trend-value {
+      font-size: 28px;
+      font-weight: 500;
+      color: #1a1a1a;
+      line-height: 1.2;
+    }
+
+    .sparkline-wrap {
+      height: 48px;
+      margin-top: 8px;
+    }
+
+    .kpi-metrics {
+      display: flex;
+      gap: 24px;
+    }
+
+    .kpi-metric {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .metric-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .metric-value {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .metric-value--up {
+      color: #6b9e1f;
+    }
+
+    .metric-value--down {
+      color: #cc4444;
+    }
+
+    .card--chart {
+      width: 100%;
+    }
+
+    .chart-wrap--scatter {
+      height: 480px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 24px;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 500;
+      color: #c87e2a;
+    }
+
+    .menu-icon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      transition: background 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .menu-icon:hover {
+      background: rgba(0, 0, 0, 0.06);
+    }
+
+    .menu-icon span {
+      width: 4px;
+      height: 4px;
+      background: #999;
+      border-radius: 50%;
+    }
+
+    .card-value {
+      font-size: 48px;
+      font-weight: 600;
+      color: #1a1a1a;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .card-change {
+      font-size: 20px;
+      font-weight: 400;
+      color: #6b9e1f;
+      text-align: center;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .legend-label {
+      font-size: 14px;
+      font-weight: 400;
+      color: #b0a080;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .legend-text {
+      font-size: 14px;
+      font-weight: 500;
+      color: #1a1a1a;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .chart-wrap--bar {
+      height: 520px;
+    }
+
+    .chart-wrap--grouped {
+      height: 480px;
+    }
+
+    .chart-wrap--waterfall {
+      height: 480px;
+    }
+
+    /* ── Edit mode ── */
+    .edit-mode .card {
+      outline: 2px dashed #c87e2a;
+      outline-offset: 4px;
+    }
+
+    /* KPI edit wrappers */
+    .kpi-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      border: 1.5px solid transparent;
+      border-radius: 8px;
+      padding: 4px 8px;
+      transition: border-color 0.15s ease;
+    }
+
+    .edit-mode .kpi-title-wrap {
+      border-color: #ccc;
+      cursor: text;
+    }
+
+    .card-title:focus {
+      outline: none;
+    }
+
+    .kpi-select-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      padding: 4px 12px;
+      transition: border-color 0.15s ease;
+      position: relative;
+      cursor: default;
+    }
+
+    .edit-mode .kpi-select-wrap {
+      border-color: #ccc;
+      cursor: pointer;
+    }
+
+    .kpi-value-row {
+      display: flex;
+      justify-content: center;
+    }
+
+    .kpi-change-row {
+      display: flex;
+      justify-content: center;
+      margin-top: 12px;
+    }
+
+    .kpi-chevron {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: #999;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .edit-mode .kpi-chevron {
+      opacity: 1;
+    }
+
+    /* Dropdowns */
+    .kpi-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fff;
+      border: 1.5px solid #ccc;
+      border-radius: 12px;
+      padding: 8px 0;
+      min-width: 280px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+      z-index: 200;
+      display: none;
+    }
+
+    .kpi-dropdown.open {
+      display: block;
+    }
+
+    .kpi-dropdown-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: background 0.1s ease;
+      font-size: 14px;
+      color: #1a1a1a;
+    }
+
+    .kpi-dropdown-item:hover {
+      background: rgba(200, 126, 42, 0.06);
+    }
+
+    .kpi-dropdown-item.selected {
+      font-weight: 600;
+    }
+
+    .kpi-dropdown-item .item-label {
+      font-weight: 500;
+    }
+
+    .kpi-dropdown-item .item-preview {
+      color: #888;
+      font-size: 13px;
+      font-weight: 400;
+    }
+
+    .kpi-dropdown-item.selected .item-preview {
+      color: #c87e2a;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <button class="toolbar-btn" id="btn-edit" onclick="toggleEdit()">
+      <svg viewBox="0 0 24 24">
+        <path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+      </svg>
+      <span class="toolbar-label">Edit</span>
+    </button>
+
+    <button class="toolbar-btn" id="btn-grid" onclick="toggleGrid()">
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <line x1="3" y1="9" x2="21" y2="9"/>
+        <line x1="3" y1="15" x2="21" y2="15"/>
+        <line x1="9" y1="3" x2="9" y2="21"/>
+        <line x1="15" y1="3" x2="15" y2="21"/>
+      </svg>
+      <span class="toolbar-label">Grid</span>
+    </button>
+
+    <button class="toolbar-btn active" id="btn-values" onclick="toggleValues()">
+      <svg viewBox="0 0 24 24">
+        <polyline points="4 17 10 11 14 15 20 9"/>
+        <line x1="14" y1="9" x2="20" y2="9"/>
+        <line x1="20" y1="9" x2="20" y2="15"/>
+      </svg>
+      <span class="toolbar-label">Values</span>
+    </button>
+
+    <div class="toolbar-divider"></div>
+
+    <button class="toolbar-btn" id="btn-highlight" onclick="toggleHighlight()">
+      <svg viewBox="0 0 24 24">
+        <polyline points="4 15 8 7 12 11 20 3"/>
+        <polyline points="14 3 20 3 20 9"/>
+      </svg>
+      <span class="toolbar-label">Max Value</span>
+    </button>
+
+    <button class="toolbar-btn" id="btn-minvalue" onclick="toggleMinValue()">
+      <svg viewBox="0 0 24 24">
+        <polyline points="4 9 8 17 12 13 20 21"/>
+        <polyline points="14 21 20 21 20 15"/>
+      </svg>
+      <span class="toolbar-label">Min Value</span>
+    </button>
+  </div>
+
+  <div class="canvas-viewport" id="viewport">
+  <div class="canvas-content" id="canvas">
+  <div class="dashboard">
+    <div class="kpi-row">
+      <!-- Value Card -->
+      <div class="card card--kpi">
+        <div class="card-header">
+          <div class="kpi-title-wrap">
+            <span class="card-title" id="kpi-title">Net Revenue FY2025</span>
+          </div>
+          <div class="menu-icon">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+        <div class="kpi-value-row">
+          <div class="kpi-select-wrap" id="measure-select">
+            <span class="card-value" id="kpi-value">$10,646,667</span>
+            <svg class="kpi-chevron" viewBox="0 0 16 16"><polyline points="4 6 8 10 12 6"/></svg>
+            <div class="kpi-dropdown" id="measure-dropdown"></div>
+          </div>
+        </div>
+        <div class="kpi-change-row">
+          <div class="kpi-select-wrap" id="period-select">
+            <span class="card-change" id="kpi-change">+25.8% YoY</span>
+            <svg class="kpi-chevron" viewBox="0 0 16 16"><polyline points="4 6 8 10 12 6"/></svg>
+            <div class="kpi-dropdown" id="period-dropdown"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Card -->
+      <div class="card card--kpi">
+        <div class="card-header">
+          <span class="card-title">Net Revenue Trend</span>
+          <div class="menu-icon">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+        <div class="trend-top-row">
+          <div class="trend-value">$10.6M</div>
+          <div class="kpi-metrics">
+            <div class="kpi-metric">
+              <span class="metric-label">ΔPY</span>
+              <span class="metric-value metric-value--up">+23.5% ↑</span>
+            </div>
+            <div class="kpi-metric">
+              <span class="metric-label">ΔPM</span>
+              <span class="metric-value metric-value--down">-8.3% ↓</span>
+            </div>
+          </div>
+        </div>
+        <div class="sparkline-wrap">
+          <canvas id="sparklineChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart Row: Stacked Bar + Scatter -->
+    <div class="chart-row">
+      <!-- Stacked Horizontal Bar Chart -->
+      <div class="card card--chart">
+        <div class="card-header">
+          <span class="card-title">Sales by Partner Name &amp; Type</span>
+          <div class="menu-icon">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+        <div class="legend">
+          <span class="legend-label">Types</span>
+          <div class="legend-item">
+            <div class="legend-swatch" style="background: #c2714f;"></div>
+            <span class="legend-text">Hatchback</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-swatch" style="background: #9fbfcf;"></div>
+            <span class="legend-text">Coupe</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-swatch" style="background: #deb078;"></div>
+            <span class="legend-text">Sedan</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-swatch" style="background: #5c6b3c;"></div>
+            <span class="legend-text">SUV</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-swatch" style="background: #b0b48a;"></div>
+            <span class="legend-text">Pickup Truck</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap--bar">
+          <canvas id="stackedBarChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Scatter Plot with Line of Best Fit -->
+      <div class="card card--chart">
+        <div class="card-header">
+          <span class="card-title">Avg Age &amp; Loan Disbursed by Week</span>
+          <div class="menu-icon">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+        <div class="legend">
+          <span class="legend-label">Series</span>
+          <div class="legend-item">
+            <div class="legend-swatch" style="background: #9fbfcf; border-radius: 50%;"></div>
+            <span class="legend-text">Week Data</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-swatch" style="background: #cc4444; height: 4px; border-radius: 2px; align-self: center;"></div>
+            <span class="legend-text">Best Fit</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap--scatter">
+          <canvas id="scatterChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grouped Vertical Bar Chart -->
+    <div class="card card--chart">
+      <div class="card-header">
+        <span class="card-title">Customers by Fuel System and Make</span>
+        <div class="menu-icon">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="legend-label">Make</span>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background: #c2714f;"></div>
+          <span class="legend-text">Alure</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background: #9fbfcf;"></div>
+          <span class="legend-text">Mequil</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background: #deb078;"></div>
+          <span class="legend-text">Prism</span>
+        </div>
+      </div>
+      <div class="chart-wrap chart-wrap--grouped">
+        <canvas id="groupedBarChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Waterfall Chart -->
+    <div class="card card--chart">
+      <div class="card-header">
+        <span class="card-title">Total Sales by Year and Category Name</span>
+        <div class="menu-icon">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="legend-label">Type</span>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background: #c87e2a;"></div>
+          <span class="legend-text">Year Total</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background: #6b9e1f;"></div>
+          <span class="legend-text">Increase</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background: #cc4444;"></div>
+          <span class="legend-text">Decrease</span>
+        </div>
+      </div>
+      <div class="chart-wrap chart-wrap--waterfall">
+        <canvas id="waterfallChart"></canvas>
+      </div>
+    </div>
+  </div>
+  </div>
+  </div>
+
+  <script>
+    const hatchback = '#c2714f';
+    const coupe     = '#9fbfcf';
+    const sedan     = '#deb078';
+    const suv       = '#5c6b3c';
+    const pickup    = '#b0b48a';
+
+    function hexToRgba(hex, alpha) {
+      if (!hex || typeof hex !== 'string') return `rgba(0,0,0,${alpha})`;
+      if (hex.startsWith('rgba')) {
+        return hex.replace(/[\d.]+\)$/, alpha + ')');
+      }
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    // Canonical color per dataset label — set once at init, never changes
+    const canonicalColors = {
+      'Hatchback': hatchback, 'Coupe': coupe, 'Sedan': sedan, 'SUV': suv, 'Pickup Truck': pickup,
+      'Alure': hatchback, 'Mequil': coupe, 'Prism': sedan
+    };
+
+    // ── Color plugin — computes colors from scratch every frame ──
+    const colorPlugin = {
+      id: 'colorPlugin',
+      beforeDatasetsDraw(chart) {
+        const active = chart.getActiveElements();
+        const isHovering = active.length > 0;
+        const hoveredDsIdx = isHovering ? active[0].datasetIndex : -1;
+        const isStacked = chart.config.options.indexAxis === 'y';
+        const anyHighlight = highlightOn || minValueOn;
+
+        // Pre-compute which bars are highlighted (max and/or min)
+        let highlighted = null;
+        if (anyHighlight) {
+          if (isStacked) {
+            const totals = chart.data.labels.map((_, i) =>
+              chart.data.datasets.reduce((sum, ds) => sum + ds.data[i], 0)
+            );
+            const maxVal = Math.max(...totals);
+            const minVal = Math.min(...totals);
+            highlighted = totals.map(t =>
+              (highlightOn && t === maxVal) || (minValueOn && t === minVal)
+            );
+          } else {
+            highlighted = [];
+            const numCats = chart.data.labels.length;
+            for (let c = 0; c < numCats; c++) {
+              const vals = chart.data.datasets.map(ds => ds.data[c]);
+              const maxVal = Math.max(...vals);
+              const minVal = Math.min(...vals);
+              highlighted.push(vals.map(v =>
+                (highlightOn && v === maxVal) || (minValueOn && v === minVal)
+              ));
+            }
+          }
+        }
+
+        chart.data.datasets.forEach((ds, dsIdx) => {
+          const canon = canonicalColors[ds.label];
+          if (!canon) return;
+
+          const numBars = ds.data.length;
+          const colors = [];
+
+          for (let i = 0; i < numBars; i++) {
+            let color = canon;
+
+            if (anyHighlight && highlighted) {
+              if (isStacked) {
+                if (!highlighted[i]) color = hexToRgba(canon, 0.25);
+              } else {
+                if (!highlighted[i][dsIdx]) color = hexToRgba(canon, 0.25);
+              }
+            }
+
+            if (isHovering && dsIdx !== hoveredDsIdx) {
+              color = hexToRgba(canon, 0.25);
+            }
+
+            colors.push(color);
+          }
+
+          ds.backgroundColor = colors;
+
+          // Also update the already-resolved bar elements directly
+          const meta = chart.getDatasetMeta(dsIdx);
+          if (meta && meta.data) {
+            meta.data.forEach((el, i) => {
+              if (el && el.options) {
+                el.options.backgroundColor = colors[i];
+              }
+            });
+          }
+        });
+      }
+    };
+
+    // Shared styles
+    const axisTitleFont = { size: 16, weight: '700' };
+    const axisTitleColor = '#1a1a1a';
+    const tickFont = { size: 14, weight: '400' };
+    const tickColor = '#666';
+    const labelFont = { size: 14, weight: '500' };
+    const labelColor = '#1a1a1a';
+    const tickGrid = { drawOnChartArea: false, tickLength: 8, color: '#ccc' };
+    const fullGrid = { drawOnChartArea: true, color: 'rgba(0,0,0,0.12)', tickLength: 8 };
+
+    // Plugin to draw a closing border on the right and top of the chart area when grid is on
+    const borderClosePlugin = {
+      id: 'borderClose',
+      afterDraw(chart) {
+        if (!gridOn) return;
+        const { ctx, chartArea: { top, right, bottom } } = chart;
+        ctx.save();
+        ctx.strokeStyle = '#ccc';
+        ctx.lineWidth = 1;
+        // Right border
+        ctx.beginPath();
+        ctx.moveTo(right, top);
+        ctx.lineTo(right, bottom);
+        ctx.stroke();
+        // Top border
+        ctx.beginPath();
+        ctx.moveTo(chart.chartArea.left, top);
+        ctx.lineTo(right, top);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+
+    // Chart references
+    let stackedChart, groupedChart, waterfallChart, sparklineChart, scatterChart;
+
+    // State
+    let gridOn = false;
+    let valuesOn = true;
+    let highlightOn = false;
+    let minValueOn = false;
+    let editOn = false;
+
+    // ── Stacked Horizontal Bar ──
+    const partners = [
+      'Maya Patel', 'Julian Schneider', 'Aisha Rahman', 'Lucas Pereira',
+      'Amelia Clarke', 'Noah Kim', 'Isabella Rossi', 'Ethan Walker',
+      'Rohan Kapoor', 'Olivia Bennett', 'Marcus Chen', 'Sofia Alvarez',
+      'Daniel Thompson', 'Arjun Mehta'
+    ];
+
+    stackedChart = new Chart(document.getElementById('stackedBarChart'), {
+      type: 'bar',
+      plugins: [colorPlugin, ChartDataLabels, borderClosePlugin],
+      data: {
+        labels: partners,
+        datasets: [
+          { label: 'Hatchback', data: [0.8,0.2,0.5,1.2,0.5,0.8,1.0,0.2,1.5,0.3,1.2,0.3,0.8,3.0], backgroundColor: hatchback, borderWidth: 0, borderSkipped: false },
+          { label: 'Coupe', data: [0.3,1.2,0.3,0.5,0.8,1.0,0.5,1.0,1.2,1.8,0.3,0.8,1.8,1.8], backgroundColor: coupe, borderWidth: 0, borderSkipped: false },
+          { label: 'Sedan', data: [0.8,0.5,1.0,0.3,1.0,1.0,0.8,1.5,0.8,1.2,1.2,1.8,0.5,0.4], backgroundColor: sedan, borderWidth: 0, borderSkipped: false },
+          { label: 'SUV', data: [0.3,0.5,0.8,0.5,0.8,0.5,1.2,0.8,0.5,1.5,2.0,1.5,1.5,0.8], backgroundColor: suv, borderWidth: 0, borderSkipped: false },
+          { label: 'Pickup Truck', data: [0.5,0.5,0.8,0.5,0.5,1.0,1.0,1.2,1.0,1.0,1.2,2.0,1.5,1.2], backgroundColor: pickup, borderWidth: 0, borderSkipped: false }
+        ]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'nearest', axis: 'xy', intersect: true },
+        plugins: {
+          legend: { display: false },
+          datalabels: { display: false },
+          tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: $${ctx.raw.toFixed(1)}M` } }
+        },
+        scales: {
+          x: {
+            stacked: true,
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: { callback: v => `$${v}M`, font: tickFont, color: tickColor, stepSize: 2, padding: 4 },
+            title: { display: true, text: 'Total Price', font: axisTitleFont, color: axisTitleColor, padding: { top: 16 } },
+            max: 8, min: 0
+          },
+          y: {
+            stacked: true,
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: { font: labelFont, color: labelColor, padding: 4 },
+            title: { display: true, text: 'Partner Name', font: axisTitleFont, color: axisTitleColor, padding: { bottom: 16 } }
+          }
+        }
+      }
+    });
+
+    // ── Grouped Vertical Bar ──
+    groupedChart = new Chart(document.getElementById('groupedBarChart'), {
+      type: 'bar',
+      plugins: [colorPlugin, ChartDataLabels, borderClosePlugin],
+      data: {
+        labels: ['Diesel', 'Petrol', 'CNG'],
+        datasets: [
+          { label: 'Alure', data: [600, 140, 300], backgroundColor: hatchback, borderWidth: 0, barPercentage: 0.8, categoryPercentage: 0.7 },
+          { label: 'Mequil', data: [230, 390, 600], backgroundColor: coupe, borderWidth: 0, barPercentage: 0.8, categoryPercentage: 0.7 },
+          { label: 'Prism', data: [70, 310, 850], backgroundColor: sedan, borderWidth: 0, barPercentage: 0.8, categoryPercentage: 0.7 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'nearest', axis: 'xy', intersect: true },
+        plugins: {
+          legend: { display: false },
+          datalabels: {
+            anchor: 'end', align: 'top', offset: 4,
+            color: '#555',
+            font: { size: 14, weight: '400' },
+            display: valuesOn
+          }
+        },
+        scales: {
+          x: {
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: { font: labelFont, color: labelColor, padding: 4 },
+            title: { display: true, text: 'Fuel System', font: axisTitleFont, color: axisTitleColor, padding: { top: 16 } }
+          },
+          y: {
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: { font: tickFont, color: tickColor, stepSize: 200, padding: 4, precision: 0 },
+            title: { display: true, text: '# Customers by Fuel System & Make', font: axisTitleFont, color: axisTitleColor, padding: { bottom: 16 } },
+            max: 1000, min: 0
+          }
+        }
+      }
+    });
+
+    // ── Waterfall Chart ──
+    const wfLabels = [
+      '1996', 'Other', 'Dairy Products', 'Meat/Poultry', 'Beverages',
+      'Confections', 'Grains/Cereals', '1997', 'Produce', 'Meat/Poultry',
+      'Confections', 'Grains/Cereals', 'Other', 'Dairy Products', '1998'
+    ];
+
+    const wfData = [
+      [0, 0.226],      [0.226, 0.260],  [0.260, 0.331],  [0.331, 0.385],
+      [0.385, 0.488],  [0.488, 0.545],  [0.545, 0.657],  [0, 0.657],
+      [0.657, 0.680],  [0.642, 0.680],  [0.613, 0.642],  [0.561, 0.613],
+      [0.541, 0.561],  [0.440, 0.541],  [0, 0.440]
+    ];
+
+    const wfColors = [
+      '#c87e2a', '#6b9e1f', '#6b9e1f', '#6b9e1f', '#6b9e1f',
+      '#6b9e1f', '#6b9e1f', '#c87e2a', '#6b9e1f', '#cc4444',
+      '#cc4444', '#cc4444', '#cc4444', '#cc4444', '#c87e2a'
+    ];
+
+    const wfRunning = [
+      0.226, 0.260, 0.331, 0.385, 0.488,
+      0.545, 0.657, 0.657, 0.680, 0.642,
+      0.613, 0.561, 0.541, 0.440, 0.440
+    ];
+
+    const connectorPlugin = {
+      id: 'waterfallConnector',
+      afterDatasetsDraw(chart) {
+        if (chart.canvas.id !== 'waterfallChart') return;
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data || meta.data.length === 0) return;
+        const { ctx } = chart;
+        const yScale = chart.scales.y;
+
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#999';
+        ctx.lineWidth = 1;
+
+        for (let i = 0; i < meta.data.length - 1; i++) {
+          const bar = meta.data[i];
+          const nextBar = meta.data[i + 1];
+          if (!bar || !nextBar) continue;
+
+          const yPixel = yScale.getPixelForValue(wfRunning[i]);
+          const x1 = bar.x + bar.width / 2;
+          const x2 = nextBar.x - nextBar.width / 2;
+
+          ctx.beginPath();
+          ctx.moveTo(x1, yPixel);
+          ctx.lineTo(x2, yPixel);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    };
+
+    waterfallChart = new Chart(document.getElementById('waterfallChart'), {
+      type: 'bar',
+      plugins: [connectorPlugin, ChartDataLabels, borderClosePlugin],
+      data: {
+        labels: wfLabels,
+        datasets: [{
+          label: 'Sales',
+          data: wfData,
+          backgroundColor: wfColors,
+          borderWidth: 0,
+          barPercentage: 0.7,
+          categoryPercentage: 0.8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          datalabels: {
+            anchor: 'end',
+            align: 'top',
+            offset: 4,
+            color: '#555',
+            font: { size: 12, weight: '400' },
+            display: valuesOn,
+            formatter: (value) => {
+              if (!Array.isArray(value)) return '';
+              if (value[0] === 0) return '$' + Math.round(value[1] * 1000) + 'K';
+              return '$' + Math.round(Math.abs(value[1] - value[0]) * 1000) + 'K';
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const val = ctx.raw;
+                if (!Array.isArray(val)) return '';
+                if (val[0] === 0) return 'Total: $' + Math.round(val[1] * 1000) + 'K';
+                const delta = val[1] - val[0];
+                return (delta > 0 ? '+' : '-') + '$' + Math.round(Math.abs(delta) * 1000) + 'K';
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: { font: labelFont, color: (ctx) => ['1996', '1997', '1998'].includes(wfLabels[ctx.index]) ? '#c87e2a' : labelColor, padding: 4, maxRotation: 45, minRotation: 45 },
+            title: { display: true, text: 'Year and Category Name', font: axisTitleFont, color: axisTitleColor, padding: { top: 16 } }
+          },
+          y: {
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: {
+              font: tickFont,
+              color: tickColor,
+              padding: 4,
+              callback: v => '$' + Math.round(v * 1000) + 'K',
+              stepSize: 0.2
+            },
+            title: { display: true, text: 'Total Sales', font: axisTitleFont, color: axisTitleColor, padding: { bottom: 16 } },
+            min: 0,
+            max: 0.8
+          }
+        }
+      }
+    });
+
+    // ── Sparkline Chart ──
+    const sparkCtx = document.getElementById('sparklineChart').getContext('2d');
+    const sparkGradient = sparkCtx.createLinearGradient(0, 0, 0, 60);
+    sparkGradient.addColorStop(0, 'rgba(200, 126, 42, 0.4)');
+    sparkGradient.addColorStop(1, 'rgba(200, 126, 42, 0.02)');
+
+    sparklineChart = new Chart(sparkCtx, {
+      type: 'line',
+      plugins: [ChartDataLabels],
+      data: {
+        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+        datasets: [{
+          data: [5.2, 5.8, 5.4, 6.1, 5.9, 6.8, 7.2, 6.9, 7.8, 8.4, 9.1, 10.6],
+          borderColor: '#c87e2a',
+          backgroundColor: sparkGradient,
+          fill: true,
+          tension: 0,
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: '#c87e2a'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          datalabels: { display: false },
+          tooltip: {
+            displayColors: false,
+            callbacks: {
+              label: (ctx) => '$' + ctx.raw.toFixed(1) + 'M'
+            }
+          }
+        },
+        scales: {
+          x: { display: false },
+          y: { display: false }
+        },
+        interaction: { mode: 'index', intersect: false }
+      }
+    });
+
+    // ── Scatter Plot with Line of Best Fit ──
+    const scatterData = [
+      {x:38.2,y:92000},{x:39.1,y:108000},{x:39.8,y:96000},{x:40.5,y:118000},
+      {x:41.2,y:132000},{x:41.8,y:124000},{x:42.0,y:140000},{x:42.6,y:128000},
+      {x:43.1,y:136000},{x:43.5,y:148000},{x:43.9,y:142000},{x:44.2,y:156000},
+      {x:44.8,y:152000},{x:45.1,y:164000},{x:45.5,y:148000},{x:45.9,y:172000},
+      {x:46.2,y:160000},{x:46.8,y:168000},{x:47.0,y:176000},{x:47.4,y:184000},
+      {x:47.8,y:172000},{x:48.2,y:188000},{x:48.5,y:180000},{x:49.0,y:196000},
+      {x:49.4,y:188000},{x:49.8,y:200000},{x:50.2,y:192000},{x:50.6,y:208000},
+      {x:51.0,y:204000},{x:51.4,y:196000},{x:51.8,y:216000},{x:52.1,y:212000},
+      {x:52.5,y:220000},{x:53.0,y:208000},{x:53.4,y:228000},{x:53.8,y:224000},
+      {x:54.2,y:236000},{x:54.6,y:228000},{x:55.1,y:240000},{x:55.8,y:248000}
+    ];
+
+    // Linear regression
+    const n = scatterData.length;
+    const sumX = scatterData.reduce((s, p) => s + p.x, 0);
+    const sumY = scatterData.reduce((s, p) => s + p.y, 0);
+    const sumXY = scatterData.reduce((s, p) => s + p.x * p.y, 0);
+    const sumX2 = scatterData.reduce((s, p) => s + p.x * p.x, 0);
+    const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+    const intercept = (sumY - slope * sumX) / n;
+
+    const xMin = 36;
+    const xMax = 58;
+    const regressionLine = [
+      { x: xMin, y: slope * xMin + intercept },
+      { x: xMax, y: slope * xMax + intercept }
+    ];
+
+    scatterChart = new Chart(document.getElementById('scatterChart'), {
+      type: 'scatter',
+      plugins: [ChartDataLabels, borderClosePlugin],
+      data: {
+        datasets: [
+          {
+            label: 'Week Data',
+            data: scatterData,
+            backgroundColor: '#9fbfcf',
+            borderColor: '#9fbfcf',
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            pointBorderWidth: 0
+          },
+          {
+            label: 'Best Fit',
+            data: regressionLine,
+            type: 'line',
+            borderColor: '#cc4444',
+            borderWidth: 2,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            fill: false,
+            tension: 0,
+            borderDash: []
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          datalabels: { display: false },
+          tooltip: {
+            filter: (item) => item.datasetIndex === 0,
+            callbacks: {
+              label: (ctx) => `Age: ${ctx.raw.x.toFixed(1)}, Loan: $${(ctx.raw.y / 1000).toFixed(0)}K`
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: { font: tickFont, color: tickColor, padding: 4, stepSize: 4 },
+            title: { display: true, text: 'Average of Age', font: axisTitleFont, color: axisTitleColor, padding: { top: 16 } },
+            min: xMin,
+            max: xMax
+          },
+          y: {
+            grid: tickGrid,
+            border: { display: true, color: '#ccc' },
+            ticks: {
+              font: tickFont,
+              color: tickColor,
+              padding: 4,
+              callback: v => '$' + (v / 1000) + 'K',
+              stepSize: 40000
+            },
+            title: { display: true, text: 'Avg Loan Disbursed', font: axisTitleFont, color: axisTitleColor, padding: { bottom: 16 } },
+            min: 80000,
+            max: 260000
+          }
+        }
+      }
+    });
+
+    // ── Measures & Periods data ──
+    const measures = [
+      { label: 'Net Revenue', value: '$10,646,667' },
+      { label: 'Gross Revenue', value: '$14,280,000' },
+      { label: 'Operating Income', value: '$3,812,400' },
+      { label: 'EBITDA', value: '$5,124,000' },
+      { label: 'Net Profit', value: '$2,946,120' },
+      { label: 'Total Sales', value: '$16,500,000' }
+    ];
+    let selectedMeasure = 0;
+
+    const periods = [
+      { label: 'Year over Year', short: 'YoY', value: '+25.8%' },
+      { label: 'Quarter over Quarter', short: 'QoQ', value: '+8.2%' },
+      { label: 'Month over Month', short: 'MoM', value: '+3.1%' },
+      { label: 'Week over Week', short: 'WoW', value: '+0.7%' },
+      { label: 'Day over Day', short: 'DoD', value: '-0.2%' }
+    ];
+    let selectedPeriod = 0;
+
+    // Build dropdowns
+    function buildMeasureDropdown() {
+      const dd = document.getElementById('measure-dropdown');
+      dd.innerHTML = measures.map((m, i) =>
+        `<div class="kpi-dropdown-item ${i === selectedMeasure ? 'selected' : ''}" data-idx="${i}">
+          <span class="item-label">${m.label}</span>
+          <span class="item-preview">${m.value}</span>
+        </div>`
+      ).join('');
+      dd.querySelectorAll('.kpi-dropdown-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedMeasure = parseInt(item.dataset.idx);
+          document.getElementById('kpi-value').textContent = measures[selectedMeasure].value;
+          dd.classList.remove('open');
+          buildMeasureDropdown();
+        });
+      });
+    }
+
+    function buildPeriodDropdown() {
+      const dd = document.getElementById('period-dropdown');
+      dd.innerHTML = periods.map((p, i) =>
+        `<div class="kpi-dropdown-item ${i === selectedPeriod ? 'selected' : ''}" data-idx="${i}">
+          <span class="item-label">${p.label}</span>
+          <span class="item-preview">${p.value} ${p.short}</span>
+        </div>`
+      ).join('');
+      dd.querySelectorAll('.kpi-dropdown-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedPeriod = parseInt(item.dataset.idx);
+          const p = periods[selectedPeriod];
+          document.getElementById('kpi-change').textContent = `${p.value} ${p.short}`;
+          // Color: green if positive, red if negative
+          const el = document.getElementById('kpi-change');
+          el.style.color = p.value.startsWith('-') ? '#c44' : '#6b9e1f';
+          dd.classList.remove('open');
+          buildPeriodDropdown();
+        });
+      });
+    }
+
+    buildMeasureDropdown();
+    buildPeriodDropdown();
+
+    // Toggle dropdowns on click (only in edit mode)
+    document.getElementById('measure-select').addEventListener('click', (e) => {
+      if (!editOn) return;
+      e.stopPropagation();
+      document.getElementById('period-dropdown').classList.remove('open');
+      document.getElementById('measure-dropdown').classList.toggle('open');
+    });
+
+    document.getElementById('period-select').addEventListener('click', (e) => {
+      if (!editOn) return;
+      e.stopPropagation();
+      document.getElementById('measure-dropdown').classList.remove('open');
+      document.getElementById('period-dropdown').classList.toggle('open');
+    });
+
+    // Close dropdowns on outside click
+    document.addEventListener('click', () => {
+      document.getElementById('measure-dropdown').classList.remove('open');
+      document.getElementById('period-dropdown').classList.remove('open');
+    });
+
+    // ── Toolbar actions ──
+    function toggleEdit() {
+      editOn = !editOn;
+      document.getElementById('btn-edit').classList.toggle('active', editOn);
+      document.body.classList.toggle('edit-mode', editOn);
+
+      // Title becomes editable free text
+      document.getElementById('kpi-title').contentEditable = editOn;
+
+      // Close dropdowns when leaving edit mode
+      if (!editOn) {
+        document.getElementById('measure-dropdown').classList.remove('open');
+        document.getElementById('period-dropdown').classList.remove('open');
+      }
+    }
+
+    function toggleGrid() {
+      gridOn = !gridOn;
+      document.getElementById('btn-grid').classList.toggle('active', gridOn);
+      const g = gridOn ? fullGrid : tickGrid;
+
+      stackedChart.options.scales.x.grid = g;
+      stackedChart.options.scales.y.grid = g;
+      stackedChart.update();
+
+      groupedChart.options.scales.x.grid = g;
+      groupedChart.options.scales.y.grid = g;
+      groupedChart.update();
+
+      waterfallChart.options.scales.x.grid = g;
+      waterfallChart.options.scales.y.grid = g;
+      waterfallChart.update();
+
+      scatterChart.options.scales.x.grid = g;
+      scatterChart.options.scales.y.grid = g;
+      scatterChart.update();
+    }
+
+    function toggleValues() {
+      valuesOn = !valuesOn;
+      document.getElementById('btn-values').classList.toggle('active', valuesOn);
+      groupedChart.options.plugins.datalabels.display = valuesOn;
+      groupedChart.update();
+
+      waterfallChart.options.plugins.datalabels.display = valuesOn;
+      waterfallChart.update();
+    }
+
+    function updateDatalabelStyles() {
+      groupedChart.options.plugins.datalabels.font = function(ctx) {
+        const dsData = ctx.chart.data.datasets.map(ds => ds.data[ctx.dataIndex]);
+        const val = ctx.dataset.data[ctx.dataIndex];
+        const max = Math.max(...dsData);
+        const min = Math.min(...dsData);
+        const isHighlighted = (highlightOn && val === max) || (minValueOn && val === min);
+        return { size: 14, weight: isHighlighted ? '700' : '400' };
+      };
+      groupedChart.options.plugins.datalabels.color = function(ctx) {
+        const dsData = ctx.chart.data.datasets.map(ds => ds.data[ctx.dataIndex]);
+        const val = ctx.dataset.data[ctx.dataIndex];
+        const max = Math.max(...dsData);
+        const min = Math.min(...dsData);
+        const isMax = highlightOn && val === max;
+        const isMin = minValueOn && val === min;
+        if (isMax) return '#c87e2a';
+        if (isMin) return '#3a7ebf';
+        return '#555';
+      };
+    }
+
+    function toggleHighlight() {
+      highlightOn = !highlightOn;
+      document.getElementById('btn-highlight').classList.toggle('active', highlightOn);
+      updateDatalabelStyles();
+      stackedChart.update('none');
+      groupedChart.update('none');
+      waterfallChart.update('none');
+    }
+
+    function toggleMinValue() {
+      minValueOn = !minValueOn;
+      document.getElementById('btn-minvalue').classList.toggle('active', minValueOn);
+      updateDatalabelStyles();
+      stackedChart.update('none');
+      groupedChart.update('none');
+      waterfallChart.update('none');
+    }
+
+    // ── Canvas zoom & pan (Figma-style) ──
+    let zoomScale = 1;
+    let panX = 0;
+    let panY = 0;
+    const viewport = document.getElementById('viewport');
+    const canvasEl = document.getElementById('canvas');
+
+    function updateCanvasTransform() {
+      canvasEl.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+    }
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+
+      if (e.ctrlKey) {
+        // Pinch-to-zoom on trackpad
+        const zoomFactor = -e.deltaY * 0.01;
+        const newScale = Math.min(4, Math.max(0.25, zoomScale * (1 + zoomFactor)));
+
+        // Zoom toward cursor position
+        const rect = viewport.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const ratio = newScale / zoomScale;
+        panX = mx - ratio * (mx - panX);
+        panY = my - ratio * (my - panY);
+
+        zoomScale = newScale;
+      } else {
+        // Two-finger scroll → pan
+        panX -= e.deltaX;
+        panY -= e.deltaY;
+      }
+
+      updateCanvasTransform();
+    }, { passive: false });
+  </script>
+</body>
+</html>
